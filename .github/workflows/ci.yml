@@ -33,6 +33,28 @@ jobs:
       - run: rustup toolchain install
       - run: cargo test --release --locked
 
+  # Real GPT-2 against PyTorch. Not part of ci-ok, so a failed download cannot
+  # block a merge.
+  gpt2-parity:
+    runs-on: ubuntu-latest
+    env:
+      GPT2_DIR: ${{ github.workspace }}/models/gpt2
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: actions/cache@v6
+        with:
+          path: models/gpt2
+          key: gpt2-248dfc39
+      - name: Download the weights
+        run: |
+          mkdir -p models/gpt2 && cd models/gpt2
+          for file in config.json model.safetensors; do
+            [ -f "$file" ] || curl -fsSL --retry 3 -O "https://huggingface.co/openai-community/gpt2/resolve/main/$file"
+          done
+          echo "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707  model.safetensors" | sha256sum -c
+      - run: cargo test --release --locked --test model_parity -- --ignored --nocapture
+
   # The one check that branch protection requires. Jobs can be added or renamed
   # above without touching the repository settings.
   ci-ok:

@@ -38,20 +38,29 @@ pub fn softmax(x: &mut [f32]) {
     }
 }
 
-/// Applies a linear layer to each row of `x`: `out[t][i] = x[t] . w[i] + b[i]`.
+/// Multiplies each row of `x` by a matrix: `out[t][i] = x[t] . w[i]`.
 ///
 /// `w` holds one row per output (`outputs x inputs`), so every output is a dot
 /// product over memory that sits side by side.
-pub fn linear(out: &mut [f32], x: &[f32], w: &[f32], b: &[f32]) {
-    let outputs = b.len();
-    let inputs = w.len() / outputs;
+pub fn matmul(out: &mut [f32], x: &[f32], w: &[f32], inputs: usize) {
+    let outputs = w.len() / inputs;
     assert_eq!(w.len(), outputs * inputs, "weight shape");
     assert_eq!(x.len() % inputs, 0, "input shape");
     assert_eq!(out.len(), x.len() / inputs * outputs, "output shape");
 
     for (out_row, x_row) in out.chunks_exact_mut(outputs).zip(x.chunks_exact(inputs)) {
-        for ((o, w_row), bias) in out_row.iter_mut().zip(w.chunks_exact(inputs)).zip(b) {
-            *o = dot(x_row, w_row) + bias;
+        for (o, w_row) in out_row.iter_mut().zip(w.chunks_exact(inputs)) {
+            *o = dot(x_row, w_row);
+        }
+    }
+}
+
+/// A linear layer: `matmul`, then add one bias per output.
+pub fn linear(out: &mut [f32], x: &[f32], w: &[f32], b: &[f32]) {
+    matmul(out, x, w, w.len() / b.len());
+    for row in out.chunks_exact_mut(b.len()) {
+        for (o, bias) in row.iter_mut().zip(b) {
+            *o += bias;
         }
     }
 }
