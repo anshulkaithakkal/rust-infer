@@ -1,0 +1,20 @@
+# Python is only used to produce reference values and benchmarks.
+# Setup: cd tools && uv sync
+[project]
+name = "rust-infer-tools"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy==2.5.5",
+    "safetensors",
+    "torch==2.16.0",
+    "transformers==5.27.1",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
