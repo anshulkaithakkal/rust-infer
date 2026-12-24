@@ -9,3 +9,8 @@ repository = "https://github.com/anshulkaithakkal/rust-infer"
 publish = false
 
 [dependencies]
+serde_json = "1.0.157"
+
+[lints.clippy]
+# Indexed loops read like the maths they implement.
+needless_range_loop = "allow"
