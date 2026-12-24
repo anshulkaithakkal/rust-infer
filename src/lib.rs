@@ -5,3 +5,5 @@
 //! against the one before it.
 
 pub mod cli;
+pub mod ops;
+pub mod safetensors;
