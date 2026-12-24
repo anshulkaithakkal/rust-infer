@@ -5,3 +5,4 @@
 //! against the one before it.
 
 pub mod cli;
+pub mod tokenizer;

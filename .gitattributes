@@ -4,3 +4,7 @@
 # Test fixtures are raw bytes. Rewriting a line ending would corrupt them.
 *.safetensors binary
 *.bin binary
+
+# Third-party data: keep it byte for byte and out of diffs.
+assets/gpt2/vocab.json binary
+assets/gpt2/merges.txt binary

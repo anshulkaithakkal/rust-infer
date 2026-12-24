@@ -9,3 +9,5 @@ repository = "https://github.com/anshulkaithakkal/rust-infer"
 publish = false
 
 [dependencies]
+fancy-regex = "0.22.0"
+serde_json = "1.0.157"
