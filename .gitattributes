@@ -1,0 +1,6 @@
+# Same line endings on every platform, whatever core.autocrlf says.
+* text=auto eol=lf
+
+# Test fixtures are raw bytes. Rewriting a line ending would corrupt them.
+*.safetensors binary
+*.bin binary

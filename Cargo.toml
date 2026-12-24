@@ -1,0 +1,11 @@
+[package]
+name = "rust-infer"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.100"
+description = "A from-scratch CPU inference engine for GPT-2"
+license = "MIT"
+repository = "https://github.com/anshulkaithakkal/rust-infer"
+publish = false
+
+[dependencies]

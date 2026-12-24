@@ -1,0 +1,5 @@
+# Pinned so that a new compiler release cannot break CI by surprise.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
