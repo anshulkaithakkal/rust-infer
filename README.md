@@ -1,6 +1,61 @@
 # rust-infer
 
-A from-scratch transformer inference engine in Rust, modeled on Karpathy's llama2.c.
+GPT-2 inference on the CPU, written from scratch in Rust and checked against PyTorch layer by layer. The structure follows Karpathy's [llama2.c](https://github.com/karpathy/llama2.c).
 
-**Status:** in progress.
-**Plan:** v0 runs GPT-2 small matching PyTorch outputs → v1 KV cache, multithreading, SIMD with benchmarks vs PyTorch CPU → v2 int8 quantization and Presto support.
+The tensor operations, attention, tokenizer, sampler and weight loader are all in this repository. The only dependencies are `serde_json` for JSON and `fancy-regex` for GPT-2's text-splitting pattern.
+
+## Try it
+
+Get the binary for Windows or Linux from the [latest release](https://github.com/anshulkaithakkal/rust-infer/releases/latest), or build it with `cargo build --release`.
+
+Then download the weights (548 MB):
+
+```sh
+mkdir -p models/gpt2
+cd models/gpt2
+curl -LO https://huggingface.co/openai-community/gpt2/resolve/main/config.json
+curl -LO https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors
+cd ../..
+```
+
+And run it:
+
+```sh
+rust-infer generate --prompt "The meaning of life is" --n 20 --temperature 0
+```
+
+`rust-infer help` lists every option.
+
+## Is it correct?
+
+GPT-2 small is compared with PyTorch at 39 points: the embedding, every attention, MLP and block output, the final norm and the scores.
+
+| What | Limit | Worst measured |
+|---|---|---|
+| Any stage, relative error per token | 1e-4 | 1.6e-5 |
+| Any final score, absolute error | 1e-3 | 4.0e-4 |
+| Next 50 greedy tokens, 3 prompts | identical | identical |
+
+The limits were fixed before the first run. To see the comparison yourself, run the X-ray, which names the first stage that differs:
+
+```sh
+cd tools && uv sync && cd ..
+tools/.venv/Scripts/python tools/make_reference.py xray models/gpt2 xray.safetensors   # Linux: .venv/bin/python
+rust-infer xray --reference xray.safetensors
+```
+
+The test suite runs the same comparison on a tiny 2-layer model, so `cargo test --release` needs no download.
+
+## How fast is it?
+
+Slow, for now: 1 to 1.5 tokens per second on a Ryzen 5 5600G. This version uses one core and recomputes the whole text for every new token. It is the plain, easy-to-check version that the faster ones will be tested against.
+
+## Roadmap
+
+- **v0.1** GPT-2 small matching PyTorch (this version)
+- **v1** KV cache, multithreading and SIMD, benchmarked against PyTorch on the CPU
+- **v2** int8 weights and Presto support
+
+## License
+
+MIT. The GPT-2 tokenizer files in `assets/gpt2` come from [openai-community/gpt2](https://huggingface.co/openai-community/gpt2), also under MIT.

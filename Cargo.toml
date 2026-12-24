@@ -1,6 +1,6 @@
 [package]
 name = "rust-infer"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 description = "A from-scratch CPU inference engine for GPT-2"

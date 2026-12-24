@@ -71,6 +71,10 @@ impl Tokenizer {
         }
     }
 
+    pub fn vocab_size(&self) -> usize {
+        self.tokens.len()
+    }
+
     pub fn encode(&self, text: &str) -> Vec<u32> {
         let mut ids = Vec::new();
         for piece in self.pieces.find_iter(text) {
@@ -132,4 +136,59 @@ fn printable_bytes() -> HashMap<char, u8> {
             (c, byte)
         })
         .collect()
+}
+
+/// Joins decoded tokens into text as they arrive, holding back the start of a
+/// character until the token with the rest of it comes in.
+#[derive(Default)]
+pub struct TextStream {
+    waiting: Vec<u8>,
+}
+
+impl TextStream {
+    /// Adds bytes and returns the text that is complete so far. Bytes that can
+    /// never become a character turn into the replacement character.
+    pub fn push(&mut self, bytes: &[u8]) -> String {
+        self.waiting.extend(bytes);
+        let mut text = String::new();
+        loop {
+            match std::str::from_utf8(&self.waiting) {
+                Ok(valid) => {
+                    text.push_str(valid);
+                    self.waiting.clear();
+                    return text;
+                }
+                Err(e) => {
+                    let valid = e.valid_up_to();
+                    text.push_str(&String::from_utf8_lossy(&self.waiting[..valid]));
+                    let Some(bad) = e.error_len() else {
+                        // Cut off mid-character: wait for more.
+                        self.waiting.drain(..valid);
+                        return text;
+                    };
+                    text.push(char::REPLACEMENT_CHARACTER);
+                    self.waiting.drain(..valid + bad);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TextStream;
+
+    #[test]
+    fn split_characters_are_held_until_complete() {
+        let mut stream = TextStream::default();
+        let globe = "\u{1F30D}".as_bytes();
+        assert_eq!(stream.push(&globe[..2]), "");
+        assert_eq!(stream.push(&globe[2..]), "\u{1F30D}");
+    }
+
+    #[test]
+    fn impossible_bytes_do_not_block_what_follows() {
+        let mut stream = TextStream::default();
+        assert_eq!(stream.push(b"a\xFFb"), "a\u{FFFD}b");
+    }
 }
