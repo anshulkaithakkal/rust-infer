@@ -7,3 +7,4 @@
 pub mod cli;
 pub mod ops;
 pub mod safetensors;
+pub mod tokenizer;
