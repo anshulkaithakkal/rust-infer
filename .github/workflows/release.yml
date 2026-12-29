@@ -51,10 +51,12 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             cp "../target/${{ matrix.target }}/release/rust-infer.exe" "$name/"
             7z a "$name.zip" "$name" > /dev/null
-            shasum -a 256 "$name.zip" > "$name.zip.sha256"
+            sha256sum "$name.zip" > "$name.zip.sha256"
           else
             cp "../target/${{ matrix.target }}/release/rust-infer" "$name/"
-            tar czf "$name.tar.gz" "$name"
+            # COPYFILE_DISABLE stops macOS from adding hidden "._" files.
+            COPYFILE_DISABLE=1 tar czf "$name.tar.gz" "$name"
+            tar tzf "$name.tar.gz"
             shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
           fi
           "./$name/rust-infer" version

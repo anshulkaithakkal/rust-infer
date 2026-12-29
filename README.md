@@ -6,9 +6,11 @@ The tensor operations, attention, tokenizer, sampler and weight loader are all i
 
 ## Try it
 
-Get the binary for Windows or Linux from the [latest release](https://github.com/anshulkaithakkal/rust-infer/releases/latest), or build it with `cargo build --release`, which puts it in `target/release`.
+Get the binary for Windows or Linux from the [latest release](https://github.com/anshulkaithakkal/rust-infer/releases/latest), or build and install it with `cargo install --locked --path .` in a clone of this repository.
 
-On a Mac, build it yourself for now. Releases after v0.1.0 include an Apple Silicon binary. It is not signed by Apple, so if macOS blocks it, run `xattr -d com.apple.quarantine rust-infer` in its folder.
+On a Mac, use `cargo install` for now. Releases after v0.1.0 include an Apple Silicon binary. It is not signed by Apple, so if macOS blocks it, run `xattr -d com.apple.quarantine rust-infer` in its folder.
+
+The commands below assume `rust-infer` is on your PATH, which `cargo install` normally takes care of. For a downloaded binary, use its full path instead.
 
 Then download the weights (548 MB):
 
