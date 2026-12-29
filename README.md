@@ -6,9 +6,7 @@ The tensor operations, attention, tokenizer, sampler and weight loader are all i
 
 ## Try it
 
-Build and install it with `cargo install --locked --path .` in a clone of this repository.
-
-[Releases](https://github.com/anshulkaithakkal/rust-infer/releases) after v0.1.0 have binaries for Windows, Linux and Apple Silicon Macs with everything shown here. v0.1.0 itself has no `download` command. The Mac binary is not signed by Apple, so if macOS blocks it, run `xattr -d com.apple.quarantine rust-infer` in its folder.
+Get the binary for Windows, Linux or an Apple Silicon Mac from the [latest release](https://github.com/anshulkaithakkal/rust-infer/releases/latest), or build and install it with `cargo install --locked --path .` in a clone of this repository. The Mac binary is not signed by Apple, so if macOS blocks it, run `xattr -d com.apple.quarantine rust-infer` in its folder.
 
 The commands below assume `rust-infer` is on your PATH, which `cargo install` normally takes care of. For a downloaded binary, use its full path instead.
 
@@ -56,14 +54,15 @@ Much slower than PyTorch, before any optimisation. This is the starting point th
 
 Each number is the median of 5 runs that read 16 tokens and write 16, from [this file](results/2026-12-28-m1-baseline-1.json). A second benchmark agreed within 2.1%. [results](results/README.md) has every raw timing, including the benchmarks that did not count and why.
 
-The code on `main` has since gained a KV cache: it remembers what it has read and only computes the new token. That is not in the table yet. It still uses one core and no SIMD.
+Version 0.2 added a KV cache: it remembers what it has read and only computes the new token. That is not in the table yet. It still uses one core and no SIMD.
 
 The version without a cache is kept, and the tests check that both give the same scores, bit for bit.
 
 ## Roadmap
 
-- **v0.1** GPT-2 small matching PyTorch (this version)
-- **v1** KV cache, multithreading and SIMD, benchmarked against PyTorch on the CPU
+- **v0.1** GPT-2 small matching PyTorch
+- **v0.2** KV cache, one-command setup and a Mac binary (this version)
+- **v1** Multithreading and SIMD, benchmarked against PyTorch on the CPU
 - **v2** int8 weights, and the encoder of [Presto](https://github.com/nasaharvest/presto), a small transformer from NASA Harvest that reads satellite time series
 
 ## License
