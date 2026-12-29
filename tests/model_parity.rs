@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use rust_infer::model::Gpt2;
 use rust_infer::safetensors::SafeTensors;
 use rust_infer::sampler::argmax;
+use rust_infer::session::Session;
 use rust_infer::xray;
 
 fn fixture(name: &str) -> PathBuf {
@@ -55,11 +56,18 @@ fn gpt2_small_matches() {
         // token, generating them one by one would give the same text.
         let x = model.forward(&tokens[..tokens.len() - 1], |_, _| {});
         let rows: Vec<&[f32]> = x.chunks_exact(model.config.width).collect();
+        let mut session = Session::new(&model);
         for (i, row) in rows.iter().enumerate().skip(prompt - 1) {
-            assert_eq!(
-                argmax(&model.logits(row)),
-                tokens[i + 1],
-                "prompt {n}, token {i}"
+            let scores = model.logits(row);
+            assert_eq!(argmax(&scores), tokens[i + 1], "prompt {n}, token {i}");
+
+            // The session reads the prompt, then one token at a time, and must
+            // give the same scores bit for bit.
+            let cached = session.next_logits(&tokens[session.position()..=i]);
+            let same = cached.iter().map(|v| v.to_bits());
+            assert!(
+                same.eq(scores.iter().map(|v| v.to_bits())),
+                "the cache changed the scores of prompt {n}, token {i}"
             );
         }
 

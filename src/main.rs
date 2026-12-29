@@ -7,6 +7,7 @@ use rust_infer::bench;
 use rust_infer::cli::{self, Bench, Command, Generate};
 use rust_infer::model::Gpt2;
 use rust_infer::sampler::Sampler;
+use rust_infer::session::Session;
 use rust_infer::tokenizer::{END_OF_TEXT, TextStream, Tokenizer};
 use rust_infer::xray;
 
@@ -58,12 +59,13 @@ fn generate(options: &Generate) -> Result<(), String> {
     check_vocabulary(&model, &tokenizer)?;
     let mut sampler = Sampler::new(options.temperature, options.top_k, options.seed);
 
-    let mut tokens = tokenizer.encode(&options.prompt);
-    if tokens.is_empty() {
+    // The tokens the session has not read yet: the prompt, then one at a time.
+    let mut unread = tokenizer.encode(&options.prompt);
+    if unread.is_empty() {
         // GPT-2 saw this marker between documents, so it means "start fresh".
-        tokens.push(END_OF_TEXT);
+        unread.push(END_OF_TEXT);
     }
-    let (used, context) = (tokens.len(), model.config.context);
+    let (used, context) = (unread.len(), model.config.context);
     if used >= context {
         return Err(format!(
             "the prompt is {used} tokens, the limit is {context}"
@@ -80,14 +82,16 @@ fn generate(options: &Generate) -> Result<(), String> {
     show(&options.prompt)?;
 
     let start = Instant::now();
+    let mut session = Session::new(&model);
+    let count = options.count.min(context - used);
     let mut made = 0;
-    while made < options.count && tokens.len() < context {
-        let next = sampler.sample(&model.next_logits(&tokens));
+    while made < count {
+        let next = sampler.sample(&session.next_logits(&unread));
         made += 1;
         if next == END_OF_TEXT {
             break;
         }
-        tokens.push(next);
+        unread = vec![next];
         show(&text.push(&tokenizer.decode(&[next])))?;
     }
     show("\n")?;
