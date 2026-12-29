@@ -52,7 +52,9 @@ The test suite runs the same comparison on a tiny 2-layer model, so `cargo test 
 
 ## How fast is it?
 
-Slow, for now: 1 to 1.5 tokens per second on a Ryzen 5 5600G. This version uses one core and recomputes the whole text for every new token. It is the plain, easy-to-check version that the faster ones will be tested against.
+v0.1.0 writes 1 to 1.5 tokens per second on a Ryzen 5 5600G, because it recomputes the whole text for every new token. The code on `main` remembers what it has read (a KV cache) and only computes the new token. It has not been benchmarked properly yet, and still uses one core and no SIMD.
+
+The version without a cache is kept, and the tests check that both give the same scores, bit for bit.
 
 ## Roadmap
 

@@ -161,14 +161,32 @@ impl Gpt2 {
     /// the X-ray sees inside. Pass `|_, _| {}` to ignore it.
     ///
     /// Panics if there are no tokens, too many, or one is not in the vocabulary.
-    pub fn forward(&self, tokens: &[u32], mut observe: impl FnMut(&str, &[f32])) -> Vec<f32> {
+    pub fn forward(&self, tokens: &[u32], observe: impl FnMut(&str, &[f32])) -> Vec<f32> {
+        self.run(tokens, 0, |_, qkv| self.attention(qkv), observe)
+    }
+
+    /// Everything `forward` and `Session` have in common. They differ only in
+    /// the position of the first token and in how tokens look at each other:
+    /// `attention` gets the layer's number and the query, key and value of each
+    /// token, and returns one row of `width` numbers per token.
+    pub(crate) fn run(
+        &self,
+        tokens: &[u32],
+        start: usize,
+        mut attention: impl FnMut(usize, &[f32]) -> Vec<f32>,
+        mut observe: impl FnMut(&str, &[f32]),
+    ) -> Vec<f32> {
         let d = self.config.width;
         assert!(!tokens.is_empty(), "no tokens");
-        assert!(tokens.len() <= self.config.context, "too many tokens");
+        assert!(
+            tokens.len() <= self.config.context - start,
+            "too many tokens"
+        );
 
         // Each token starts as "what it is" plus "where it is".
+        let positions = self.position_embedding.chunks_exact(d).skip(start);
         let mut x = Vec::with_capacity(tokens.len() * d);
-        for (&token, position) in tokens.iter().zip(self.position_embedding.chunks_exact(d)) {
+        for (&token, position) in tokens.iter().zip(positions) {
             let start = token as usize * d;
             let embedding = &self.token_embedding[start..start + d];
             x.extend(embedding.iter().zip(position).map(|(e, p)| e + p));
@@ -179,7 +197,8 @@ impl Gpt2 {
             // Each step adds to `x` instead of replacing it, so information
             // from earlier layers always has a direct path through.
             let normed = self.normalise(&x, &block.attention_norm);
-            let attended = self.attention(block, &normed);
+            let mixed = attention(i, &block.to_qkv.apply(&normed));
+            let attended = block.attention_out.apply(&mixed);
             observe(&format!("block {i} attention"), &attended);
             add(&mut x, &attended);
 
@@ -222,11 +241,12 @@ impl Gpt2 {
         out
     }
 
-    fn attention(&self, block: &Block, x: &[f32]) -> Vec<f32> {
+    /// Recomputes attention for the whole text. This is the reference that
+    /// `Session` is tested against.
+    fn attention(&self, qkv: &[f32]) -> Vec<f32> {
         let d = self.config.width;
         let size = d / self.config.heads;
-        let count = x.len() / d;
-        let qkv = block.to_qkv.apply(x);
+        let count = qkv.len() / (3 * d);
 
         // Copies one head's part (0 = query, 1 = key, 2 = value) of every token
         // into one block, so token `t` owns `part[t * size..(t + 1) * size]`.
@@ -238,7 +258,7 @@ impl Gpt2 {
                 .collect()
         };
 
-        let mut out = vec![0.0; x.len()];
+        let mut out = vec![0.0; count * d];
         let mut weights = vec![0.0; count];
         for head in 0..self.config.heads {
             let (queries, keys, values) = (part(0, head), part(1, head), part(2, head));
@@ -255,7 +275,7 @@ impl Gpt2 {
                 }
             }
         }
-        block.attention_out.apply(&out)
+        out
     }
 }
 

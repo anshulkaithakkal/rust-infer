@@ -11,5 +11,6 @@ pub mod model;
 pub mod ops;
 pub mod safetensors;
 pub mod sampler;
+pub mod session;
 pub mod tokenizer;
 pub mod xray;

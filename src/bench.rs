@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::model::Gpt2;
 use crate::sampler::argmax;
+use crate::session::Session;
 
 /// Every benchmark starts from the first tokens of this text (the opening of
 /// Alice's Adventures in Wonderland, which is in the public domain).
@@ -52,23 +53,19 @@ pub fn run(model: &Gpt2, prompt: &[u32], new_tokens: usize, runs: usize) -> Repo
 }
 
 fn once(model: &Gpt2, prompt: &[u32], new_tokens: usize) -> (f64, f64, Vec<u32>) {
-    let mut tokens = prompt.to_vec();
-
+    // Setting up the session counts too, as it does for PyTorch's cache.
     let start = Instant::now();
-    tokens.push(argmax(&model.next_logits(&tokens)));
+    let mut session = Session::new(model);
+    let mut last = argmax(&session.next_logits(prompt));
     let prompt_seconds = start.elapsed().as_secs_f64();
+    let mut output = vec![last];
 
     let start = Instant::now();
     for _ in 0..new_tokens {
-        tokens.push(argmax(&model.next_logits(&tokens)));
+        last = argmax(&session.next_logits(&[last]));
+        output.push(last);
     }
-    let generate_seconds = start.elapsed().as_secs_f64();
-
-    (
-        prompt_seconds,
-        generate_seconds,
-        tokens.split_off(prompt.len()),
-    )
+    (prompt_seconds, start.elapsed().as_secs_f64(), output)
 }
 
 impl Report {
@@ -150,8 +147,8 @@ mod tests {
     fn each_step_gets_its_own_time() {
         let tiny = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tiny");
         let model = Gpt2::load(tiny).unwrap();
-        // One pass against 50 longer ones: the order is certain, whatever the
-        // speed of the computer.
+        // Reading 3 tokens against 50 more, one by one: the order is certain,
+        // whatever the speed of the computer.
         let report = run(&model, &[1, 2, 3], 50, 5);
         assert!(median(&report.prompt_seconds) > 0.0);
         assert!(median(&report.generate_seconds) > median(&report.prompt_seconds));
