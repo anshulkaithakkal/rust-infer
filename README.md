@@ -52,7 +52,17 @@ The test suite runs the same comparison on a tiny 2-layer model, so `cargo test 
 
 ## How fast is it?
 
-v0.1.0 writes 1 to 1.5 tokens per second on a Ryzen 5 5600G. It uses one core and no SIMD, and recomputes the whole text for every new token. The code on `main` remembers what it has read (a KV cache) and only computes the new token. It still uses one core and no SIMD, and has not been benchmarked properly yet.
+Much slower than PyTorch, before any optimisation. This is the starting point the faster versions are measured against, on an Apple M1:
+
+| Tokens per second | Writing | Reading the prompt |
+|---|---|---|
+| rust-infer, 1 thread, no KV cache | 0.56 | 13.4 |
+| PyTorch, 1 thread | 43.2 | 616 |
+| PyTorch, 4 threads | 41.2 | 583 |
+
+Each number is the median of 5 runs that read 16 tokens and write 16, from [this file](results/2026-12-28-m1-baseline-1.json). A second benchmark agreed within 2.1%. [results](results/README.md) has every raw timing, including the benchmarks that did not count and why.
+
+The code on `main` has since gained a KV cache: it remembers what it has read and only computes the new token. That is not in the table yet. It still uses one core and no SIMD.
 
 The version without a cache is kept, and the tests check that both give the same scores, bit for bit.
 
