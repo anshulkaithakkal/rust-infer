@@ -1,6 +1,8 @@
 //! Checks that remembering what was read never changes a score. Scores are
 //! compared bit for bit with the path that recomputes the whole text.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use rust_infer::model::Gpt2;
 use rust_infer::session::Session;
 
@@ -71,10 +73,23 @@ fn sessions_do_not_affect_each_other() {
 }
 
 #[test]
-#[should_panic(expected = "too many tokens")]
-fn a_full_session_takes_no_more() {
+fn refused_tokens_leave_the_session_as_it_was() {
     let model = tiny();
+    let tokens = text(1);
     let mut session = Session::new(&model);
-    session.next_logits(&text(1));
-    session.next_logits(&[1]);
+    let refuses = |session: &mut Session, tokens: &[u32]| {
+        let position = session.position();
+        let result = catch_unwind(AssertUnwindSafe(|| session.next_logits(tokens)));
+        assert!(result.is_err(), "{tokens:?} was accepted at {position}");
+        assert_eq!(session.position(), position);
+    };
+
+    session.next_logits(&tokens[..CONTEXT - 1]);
+    refuses(&mut session, &[]);
+    refuses(&mut session, &[256]); // not in the vocabulary
+    refuses(&mut session, &[1, 2]); // room for one more, not two
+
+    let scores = session.next_logits(&tokens[CONTEXT - 1..]);
+    assert_eq!(bits(&scores), bits(&model.next_logits(&tokens)));
+    refuses(&mut session, &[1]);
 }

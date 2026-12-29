@@ -83,8 +83,9 @@ fn generate(options: &Generate) -> Result<(), String> {
 
     let start = Instant::now();
     let mut session = Session::new(&model);
+    let count = options.count.min(context - used);
     let mut made = 0;
-    while made < options.count && session.position() + unread.len() < context {
+    while made < count {
         let next = sampler.sample(&session.next_logits(&unread));
         made += 1;
         if next == END_OF_TEXT {
