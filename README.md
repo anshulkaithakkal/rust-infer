@@ -6,27 +6,20 @@ The tensor operations, attention, tokenizer, sampler and weight loader are all i
 
 ## Try it
 
-Get the binary for Windows or Linux from the [latest release](https://github.com/anshulkaithakkal/rust-infer/releases/latest), or build and install it with `cargo install --locked --path .` in a clone of this repository.
+Build and install it with `cargo install --locked --path .` in a clone of this repository.
 
-On a Mac, use `cargo install` for now. Releases after v0.1.0 include an Apple Silicon binary. It is not signed by Apple, so if macOS blocks it, run `xattr -d com.apple.quarantine rust-infer` in its folder.
+[Releases](https://github.com/anshulkaithakkal/rust-infer/releases) after v0.1.0 have binaries for Windows, Linux and Apple Silicon Macs with everything shown here. v0.1.0 itself has no `download` command. The Mac binary is not signed by Apple, so if macOS blocks it, run `xattr -d com.apple.quarantine rust-infer` in its folder.
 
 The commands below assume `rust-infer` is on your PATH, which `cargo install` normally takes care of. For a downloaded binary, use its full path instead.
 
-Then download the weights (548 MB):
+Then get the weights once (548 MB), and write some text from any folder:
 
 ```sh
-mkdir -p models/gpt2
-cd models/gpt2
-curl -LO https://huggingface.co/openai-community/gpt2/resolve/main/config.json
-curl -LO https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors
-cd ../..
-```
-
-And run it:
-
-```sh
+rust-infer download
 rust-infer generate --prompt "The meaning of life is" --n 20 --temperature 0
 ```
+
+`download` runs your computer's own `curl`. Windows and macOS include it, on Linux you may have to install it. It checks the SHA-256 of what arrives before using it, and continues where it stopped if it is interrupted. It prints the folder it used, normally `~/.cache/rust-infer/gpt2`, or `%LOCALAPPDATA%\rust-infer\gpt2` on Windows. Delete that folder to get the space back.
 
 `rust-infer help` lists every option.
 
@@ -40,9 +33,10 @@ GPT-2 small is compared with PyTorch at 39 points: the embedding, every attentio
 | Any final score, absolute error | 1e-3 | 4.0e-4 |
 | Next 50 greedy tokens, 3 prompts | identical | identical |
 
-The limits were fixed before the first run. To see the comparison yourself, run the X-ray, which names the first stage that differs:
+The limits were fixed before the first run. To see the comparison yourself, run the X-ray in a clone of this repository. It names the first stage that differs:
 
 ```sh
+rust-infer download --model models/gpt2
 cd tools && uv sync && cd ..
 tools/.venv/Scripts/python tools/make_reference.py xray models/gpt2 xray.safetensors   # Linux and macOS: .venv/bin/python
 rust-infer xray --reference xray.safetensors

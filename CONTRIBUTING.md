@@ -7,7 +7,8 @@ The goal is to keep matching PyTorch's output while generating text faster than 
 ```sh
 sh scripts/check.sh     # format, lint and tests, as in CI. Must pass before every push
 
-# Real GPT-2 against PyTorch. Download the weights first, as shown in the README.
+# Real GPT-2 against PyTorch
+cargo run --release -- download --model models/gpt2
 GPT2_DIR=models/gpt2 cargo test --release --test model_parity -- --ignored --nocapture
 ```
 
