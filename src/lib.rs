@@ -5,6 +5,7 @@
 //! against the one before it.
 
 pub mod attention;
+pub mod bench;
 pub mod cli;
 pub mod model;
 pub mod ops;
