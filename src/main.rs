@@ -1,10 +1,11 @@
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
 use rust_infer::bench;
 use rust_infer::cli::{self, Bench, Command, Generate};
+use rust_infer::download;
 use rust_infer::model::Gpt2;
 use rust_infer::sampler::Sampler;
 use rust_infer::session::Session;
@@ -28,9 +29,10 @@ fn main() -> ExitCode {
             println!("rust-infer {}", env!("CARGO_PKG_VERSION"));
             Ok(true)
         }
+        Command::Download { model } => download_gpt2(model).map(|()| true),
         Command::Generate(options) => generate(&options).map(|()| true),
         Command::Bench(options) => run_bench(&options).map(|()| true),
-        Command::Xray { model, reference } => run_xray(&model, &reference),
+        Command::Xray { model, reference } => run_xray(model.as_deref(), &reference),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,
@@ -42,8 +44,16 @@ fn main() -> ExitCode {
     }
 }
 
-fn load(folder: &Path) -> Result<Gpt2, String> {
-    Gpt2::load(folder).map_err(|e| format!("cannot load the model in {}: {e}", folder.display()))
+fn download_gpt2(folder: Option<PathBuf>) -> Result<(), String> {
+    let folder = folder.map_or_else(download::user_folder, Ok)?;
+    download::fetch("curl", download::GPT2_URL, &download::GPT2_FILES, &folder)?;
+    println!("GPT-2 is ready in {}", folder.display());
+    Ok(())
+}
+
+fn load(folder: Option<&Path>) -> Result<Gpt2, String> {
+    let folder = folder.map_or_else(download::find_model, |folder| Ok(folder.into()))?;
+    Gpt2::load(&folder).map_err(|e| format!("cannot load the model in {}: {e}", folder.display()))
 }
 
 fn check_vocabulary(model: &Gpt2, tokenizer: &Tokenizer) -> Result<(), String> {
@@ -54,7 +64,7 @@ fn check_vocabulary(model: &Gpt2, tokenizer: &Tokenizer) -> Result<(), String> {
 }
 
 fn generate(options: &Generate) -> Result<(), String> {
-    let model = load(&options.model)?;
+    let model = load(options.model.as_deref())?;
     let tokenizer = Tokenizer::gpt2();
     check_vocabulary(&model, &tokenizer)?;
     let mut sampler = Sampler::new(options.temperature, options.top_k, options.seed);
@@ -104,7 +114,7 @@ fn generate(options: &Generate) -> Result<(), String> {
 }
 
 fn run_bench(options: &Bench) -> Result<(), String> {
-    let model = load(&options.model)?;
+    let model = load(options.model.as_deref())?;
     let tokenizer = Tokenizer::gpt2();
     check_vocabulary(&model, &tokenizer)?;
     let mut prompt = tokenizer.encode(bench::PROMPT);
@@ -135,7 +145,7 @@ fn run_bench(options: &Bench) -> Result<(), String> {
 }
 
 /// Returns whether every stage matched.
-fn run_xray(model: &Path, reference: &Path) -> Result<bool, String> {
+fn run_xray(model: Option<&Path>, reference: &Path) -> Result<bool, String> {
     let model = load(model)?;
     let stages = xray::compare(&model, reference)
         .map_err(|e| format!("cannot use {}: {e}", reference.display()))?;

@@ -9,11 +9,15 @@ rust-infer: GPT-2 inference on the CPU
 Usage: rust-infer <command> [options]
 
 Commands:
+  download   Get GPT-2 (548 MB), once
   generate   Continue a prompt
   bench      Measure the speed
   xray       Compare every layer with values saved from PyTorch
   help       Show this message
   version    Show the version
+
+Options for download:
+  --model FOLDER      Where to put it (default: a folder every other command finds)
 
 Options for generate:
   --prompt TEXT       Text to continue
@@ -21,31 +25,39 @@ Options for generate:
   --temperature T     0 always picks the likeliest token (default 0.8)
   --top-k K           Only consider the K likeliest tokens, 0 for all (default 40)
   --seed N            Same seed, same text (default 0)
-  --model FOLDER      Holds config.json and model.safetensors (default models/gpt2)
+  --model FOLDER      Holds config.json and model.safetensors (default: models/gpt2
+                      if it is there, otherwise the downloaded GPT-2)
 
 Options for bench:
   --prompt-tokens N   Tokens to read (default 16)
   --new-tokens N      Tokens to write (default 16)
   --runs N            Timed runs (default 5)
   --output FILE       Save every timing as JSON
-  --model FOLDER      As above
+  --model FOLDER      As for generate
 
 Options for xray:
   --reference FILE    Made by tools/make_reference.py
-  --model FOLDER      As above";
+  --model FOLDER      As for generate";
 
 #[derive(Debug, PartialEq)]
 pub enum Command {
     Help,
     Version,
+    /// No folder means the default one, here and below.
+    Download {
+        model: Option<PathBuf>,
+    },
     Generate(Generate),
     Bench(Bench),
-    Xray { model: PathBuf, reference: PathBuf },
+    Xray {
+        model: Option<PathBuf>,
+        reference: PathBuf,
+    },
 }
 
 #[derive(Debug, PartialEq)]
 pub struct Generate {
-    pub model: PathBuf,
+    pub model: Option<PathBuf>,
     pub prompt: String,
     pub count: usize,
     pub temperature: f32,
@@ -55,7 +67,7 @@ pub struct Generate {
 
 #[derive(Debug, PartialEq)]
 pub struct Bench {
-    pub model: PathBuf,
+    pub model: Option<PathBuf>,
     pub prompt_tokens: usize,
     pub new_tokens: usize,
     pub runs: usize,
@@ -76,13 +88,16 @@ where
     let command = match command.as_deref() {
         None | Some("help" | "--help" | "-h") => Command::Help,
         Some("version" | "--version" | "-V") => Command::Version,
+        Some("download") => Command::Download {
+            model: options.take("model")?,
+        },
         Some("generate") => {
             let temperature = options.take("temperature")?.unwrap_or(0.8);
             if !(0.0..=100.0).contains(&temperature) {
                 return Err("--temperature must be between 0 and 100".into());
             }
             Command::Generate(Generate {
-                model: options.model()?,
+                model: options.take("model")?,
                 prompt: options.take("prompt")?.ok_or("generate needs --prompt")?,
                 count: options.take("n")?.unwrap_or(50),
                 temperature,
@@ -100,11 +115,11 @@ where
                 new_tokens: count("new-tokens", 16)?,
                 runs: count("runs", 5)?,
                 output: options.take("output")?,
-                model: options.model()?,
+                model: options.take("model")?,
             })
         }
         Some("xray") => Command::Xray {
-            model: options.model()?,
+            model: options.take("model")?,
             reference: options.take("reference")?.ok_or("xray needs --reference")?,
         },
         Some(other) => return Err(format!("unknown command '{other}'")),
@@ -144,12 +159,6 @@ impl Options {
             Err(_) => Err(format!("--{name} cannot be '{value}'")),
         }
     }
-
-    fn model(&mut self) -> Result<PathBuf, String> {
-        Ok(self
-            .take("model")?
-            .unwrap_or_else(|| PathBuf::from("models/gpt2")))
-    }
 }
 
 #[cfg(test)]
@@ -174,7 +183,7 @@ mod tests {
     #[test]
     fn generate_fills_in_defaults() {
         let expected = Generate {
-            model: "models/gpt2".into(),
+            model: None,
             prompt: "Hi".into(),
             count: 5,
             temperature: 0.8,
@@ -190,7 +199,7 @@ mod tests {
     #[test]
     fn bench_fills_in_defaults() {
         let expected = Bench {
-            model: "models/gpt2".into(),
+            model: None,
             prompt_tokens: 16,
             new_tokens: 8,
             runs: 5,
@@ -200,6 +209,16 @@ mod tests {
             parse_words("bench --new-tokens 8 --output out.json"),
             Ok(Command::Bench(expected))
         );
+    }
+
+    #[test]
+    fn download_takes_a_folder() {
+        for (line, model) in [
+            ("download", None),
+            ("download --model here", Some("here".into())),
+        ] {
+            assert_eq!(parse_words(line), Ok(Command::Download { model }));
+        }
     }
 
     #[test]
