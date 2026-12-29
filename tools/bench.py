@@ -6,6 +6,7 @@ Plug the computer in and close other programs first. Needs models/gpt2.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -19,6 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 MODEL = ROOT / "models" / "gpt2"
 PYTORCH_THREADS = [1, 4]
+MIN_RUNS = 5
+MAX_SPREAD = 0.05
 
 
 def command(*args):
@@ -35,6 +38,27 @@ def cpu_name():
             if line.startswith("model name"):
                 return line.split(":", 1)[1].strip()
     return platform.processor()
+
+
+def power():
+    if sys.platform == "darwin":
+        return command("pmset", "-g", "batt").splitlines()[0]
+    return "unknown"
+
+
+def ram_bytes():
+    if hasattr(os, "sysconf"):
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    return None
+
+
+def build():
+    """Builds rust-infer and returns the program cargo says it made. A fixed path
+    could hold an old build."""
+    lines = command("cargo", "build", "--release", "--locked", "--message-format=json")
+    messages = [json.loads(line) for line in lines.splitlines()]
+    [program] = [m["executable"] for m in messages if m.get("executable")]
+    return program
 
 
 def pytorch(prompt_tokens, new_tokens, runs, threads):
@@ -102,10 +126,10 @@ def child(job, threads):
     return json.loads(result.stdout)
 
 
-def rust_infer(job):
+def rust_infer(program, job):
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "out.json"
-        command("target/release/rust-infer", "bench", *job, "--output", str(out))
+        command(program, "bench", *job, "--output", str(out))
         return json.loads(out.read_text())
 
 
@@ -133,24 +157,35 @@ def main():
         return
     if not args.out:
         parser.error("say where to save the results")
+    if args.runs < MIN_RUNS:
+        parser.error(f"saved results need at least {MIN_RUNS} runs")
     # The saved commit must be the code that ran.
     if command("git", "status", "--porcelain", "--untracked-files=no"):
         sys.exit("commit your changes first")
+    commit = command("git", "rev-parse", "HEAD")
+    with open(MODEL / "model.safetensors", "rb") as file:
+        weights = hashlib.file_digest(file, "sha256").hexdigest()
 
-    command("cargo", "build", "--release", "--locked")
+    program = build()
     job = ["--prompt-tokens", str(args.prompt_tokens)]
     job += ["--new-tokens", str(args.new_tokens), "--runs", str(args.runs)]
-    results = [rust_infer(job)]
+    results = [rust_infer(program, job)]
     results += [child(job, threads) for threads in PYTORCH_THREADS]
     # Different text would mean different work, and an unfair comparison.
     assert all(r["output"] == results[0]["output"] for r in results), "outputs differ"
+    if command("git", "rev-parse", "HEAD") != commit:
+        sys.exit("the commit changed during the benchmark")
 
     report = {
         "date": time.strftime("%Y-%m-%d"),
-        "commit": command("git", "rev-parse", "HEAD"),
+        "commit": commit,
+        "weights_sha256": weights,
         "cpu": cpu_name(),
+        "ram_bytes": ram_bytes(),
+        "power": power(),
         "os": platform.platform(),
         "rustc": command("rustc", "--version"),
+        "rustflags": os.environ.get("RUSTFLAGS", ""),
         "python": platform.python_version(),
         "results": results,
     }
@@ -165,6 +200,8 @@ def main():
             f"{rate(r, 'prompt'):>12.2f}{spread(r, 'prompt'):>8.1%}"
             f"{rate(r, 'generate'):>10.2f}{spread(r, 'generate'):>8.1%}"
         )
+    if any(spread(r, step) > MAX_SPREAD for r in results for step in ("prompt", "generate")):
+        print(f"warning: a spread is above {MAX_SPREAD:.0%}, so treat that number with care")
 
 
 main()

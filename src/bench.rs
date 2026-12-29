@@ -145,4 +145,32 @@ mod tests {
         }
         assert_eq!(report.output, expected[3..]);
     }
+
+    #[test]
+    fn each_step_gets_its_own_time() {
+        let tiny = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tiny");
+        let model = Gpt2::load(tiny).unwrap();
+        // One pass against 50 longer ones: the order is certain, whatever the
+        // speed of the computer.
+        let report = run(&model, &[1, 2, 3], 50, 5);
+        assert!(median(&report.prompt_seconds) > 0.0);
+        assert!(median(&report.generate_seconds) > median(&report.prompt_seconds));
+    }
+
+    #[test]
+    fn saved_timings_are_not_mixed_up() {
+        let report = Report {
+            prompt_tokens: 3,
+            new_tokens: 1,
+            prompt_seconds: vec![0.5],
+            generate_seconds: vec![0.25],
+            output: vec![7, 8],
+        };
+        let saved = report.to_json();
+        assert_eq!(saved["prompt_tokens"], 3);
+        assert_eq!(saved["new_tokens"], 1);
+        assert_eq!(saved["prompt_seconds"], json!([0.5]));
+        assert_eq!(saved["generate_seconds"], json!([0.25]));
+        assert_eq!(saved["output"], json!([7, 8]));
+    }
 }
