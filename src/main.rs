@@ -3,7 +3,8 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use rust_infer::cli::{self, Command, Generate};
+use rust_infer::bench;
+use rust_infer::cli::{self, Bench, Command, Generate};
 use rust_infer::model::Gpt2;
 use rust_infer::sampler::Sampler;
 use rust_infer::tokenizer::{END_OF_TEXT, TextStream, Tokenizer};
@@ -27,6 +28,7 @@ fn main() -> ExitCode {
             Ok(true)
         }
         Command::Generate(options) => generate(&options).map(|()| true),
+        Command::Bench(options) => run_bench(&options).map(|()| true),
         Command::Xray { model, reference } => run_xray(&model, &reference),
     };
     match result {
@@ -43,12 +45,17 @@ fn load(folder: &Path) -> Result<Gpt2, String> {
     Gpt2::load(folder).map_err(|e| format!("cannot load the model in {}: {e}", folder.display()))
 }
 
-fn generate(options: &Generate) -> Result<(), String> {
-    let model = load(&options.model)?;
-    let tokenizer = Tokenizer::gpt2();
+fn check_vocabulary(model: &Gpt2, tokenizer: &Tokenizer) -> Result<(), String> {
     if model.config.vocab_size != tokenizer.vocab_size() {
         return Err("this model does not use the GPT-2 vocabulary".into());
     }
+    Ok(())
+}
+
+fn generate(options: &Generate) -> Result<(), String> {
+    let model = load(&options.model)?;
+    let tokenizer = Tokenizer::gpt2();
+    check_vocabulary(&model, &tokenizer)?;
     let mut sampler = Sampler::new(options.temperature, options.top_k, options.seed);
 
     let mut tokens = tokenizer.encode(&options.prompt);
@@ -89,6 +96,37 @@ fn generate(options: &Generate) -> Result<(), String> {
         "{made} tokens in {seconds:.1} s ({:.2} tokens/s)",
         made as f64 / seconds
     );
+    Ok(())
+}
+
+fn run_bench(options: &Bench) -> Result<(), String> {
+    let model = load(&options.model)?;
+    let tokenizer = Tokenizer::gpt2();
+    check_vocabulary(&model, &tokenizer)?;
+    let mut prompt = tokenizer.encode(bench::PROMPT);
+    if options.prompt_tokens > prompt.len() {
+        return Err(format!("--prompt-tokens can be at most {}", prompt.len()));
+    }
+    prompt.truncate(options.prompt_tokens);
+    let context = model.config.context;
+    if options.new_tokens > context.saturating_sub(prompt.len()) {
+        return Err(format!("the text would not fit in {context} tokens"));
+    }
+
+    let report = bench::run(&model, &prompt, options.new_tokens, options.runs);
+    println!("{:<10} {:>10} {:>8}", "", "tokens/s", "spread");
+    for (name, tokens, seconds) in [
+        ("prompt", report.prompt_tokens, &report.prompt_seconds),
+        ("generate", report.new_tokens, &report.generate_seconds),
+    ] {
+        let rate = tokens as f64 / bench::median(seconds);
+        let spread = 100.0 * bench::spread(seconds);
+        println!("{name:<10} {rate:>10.2} {spread:>7.1}%");
+    }
+    if let Some(path) = &options.output {
+        std::fs::write(path, format!("{:#}\n", report.to_json()))
+            .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    }
     Ok(())
 }
 

@@ -29,8 +29,7 @@ GPT2_DIR=models/gpt2 cargo test --release --test model_parity -- --ignored --noc
 - PyTorch runs with its KV cache on and gradients off.
 - Report prompt processing and generation separately, as the median of at least 5 runs.
 - Record the machine, versions, commit and raw timings in a committed results file.
-- README performance numbers come only from those files. Publish losses too. (The v0.1 speed predates
-  this rule. Issue #8 replaces it.)
+- README performance numbers come only from those files. Publish losses too.
 
 ## Workflow
 

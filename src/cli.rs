@@ -10,6 +10,7 @@ Usage: rust-infer <command> [options]
 
 Commands:
   generate   Continue a prompt
+  bench      Measure the speed
   xray       Compare every layer with values saved from PyTorch
   help       Show this message
   version    Show the version
@@ -22,6 +23,13 @@ Options for generate:
   --seed N            Same seed, same text (default 0)
   --model FOLDER      Holds config.json and model.safetensors (default models/gpt2)
 
+Options for bench:
+  --prompt-tokens N   Tokens to read (default 16)
+  --new-tokens N      Tokens to write (default 16)
+  --runs N            Timed runs (default 5)
+  --output FILE       Save every timing as JSON
+  --model FOLDER      As above
+
 Options for xray:
   --reference FILE    Made by tools/make_reference.py
   --model FOLDER      As above";
@@ -31,6 +39,7 @@ pub enum Command {
     Help,
     Version,
     Generate(Generate),
+    Bench(Bench),
     Xray { model: PathBuf, reference: PathBuf },
 }
 
@@ -42,6 +51,15 @@ pub struct Generate {
     pub temperature: f32,
     pub top_k: usize,
     pub seed: u64,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Bench {
+    pub model: PathBuf,
+    pub prompt_tokens: usize,
+    pub new_tokens: usize,
+    pub runs: usize,
+    pub output: Option<PathBuf>,
 }
 
 /// Turns raw arguments (without the program name) into a command.
@@ -70,6 +88,19 @@ where
                 temperature,
                 top_k: options.take("top-k")?.unwrap_or(40),
                 seed: options.take("seed")?.unwrap_or(0),
+            })
+        }
+        Some("bench") => {
+            let mut count = |name: &str, default| match options.take(name)?.unwrap_or(default) {
+                0 => Err(format!("--{name} must be at least 1")),
+                n => Ok(n),
+            };
+            Command::Bench(Bench {
+                prompt_tokens: count("prompt-tokens", 16)?,
+                new_tokens: count("new-tokens", 16)?,
+                runs: count("runs", 5)?,
+                output: options.take("output")?,
+                model: options.model()?,
             })
         }
         Some("xray") => Command::Xray {
@@ -157,12 +188,28 @@ mod tests {
     }
 
     #[test]
+    fn bench_fills_in_defaults() {
+        let expected = Bench {
+            model: "models/gpt2".into(),
+            prompt_tokens: 16,
+            new_tokens: 8,
+            runs: 5,
+            output: Some("out.json".into()),
+        };
+        assert_eq!(
+            parse_words("bench --new-tokens 8 --output out.json"),
+            Ok(Command::Bench(expected))
+        );
+    }
+
+    #[test]
     fn mistakes_are_reported_not_ignored() {
         for (line, message) in [
             ("fly", "unknown command 'fly'"),
             ("version now", "unexpected argument 'now'"),
             ("generate", "generate needs --prompt"),
             ("generate --prompt", "--prompt needs a value"),
+            ("bench --runs 0", "--runs must be at least 1"),
             ("generate --prompt a --n x", "--n cannot be 'x'"),
             ("generate --prompt a --n 1 --n 2", "--n was given twice"),
             (
