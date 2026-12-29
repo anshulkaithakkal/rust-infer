@@ -2,6 +2,28 @@
 
 Each file is one run of `tools/bench.py`. It holds every raw timing, the machine, the versions and the commit that was measured.
 
+## Version 0.2.0 on an Apple M1, 2026-12-28
+
+Measured on commit `af4dfbc`, tagged `v0.2.0`, with the KV cache. The job, the limits and the rule for which files count are the same as for the baselines below. These were the only two runs.
+
+| File | Counts | Mac idle before | Mac idle after |
+|---|---|---|---|
+| `2026-12-28-m1-v0.2.0-1.json` | yes | 93% | 93% |
+| `2026-12-28-m1-v0.2.0-2.json` | yes | 92% | 92% |
+
+Tokens per second, median of 5:
+
+| | File 1 | File 2 | Difference |
+|---|---|---|---|
+| rust-infer, 1 thread, writing | 9.88 | 9.89 | 0.1% |
+| rust-infer, 1 thread, reading | 13.77 | 13.77 | 0.0% |
+| PyTorch, 1 thread, writing | 42.44 | 42.49 | 0.1% |
+| PyTorch, 1 thread, reading | 611.96 | 612.07 | 0.0% |
+| PyTorch, 4 threads, writing | 40.08 | 40.06 | 0.1% |
+| PyTorch, 4 threads, reading | 572.63 | 570.40 | 0.4% |
+
+The single timings of PyTorch reading with 4 threads varied more than the rest: the slowest and fastest were 7% apart in file 1 and 12% in file 2. That step takes only about 28 ms, so a short interruption shows. The medians still agree.
+
 ## Baselines on an Apple M1, 2026-12-28
 
 Measured on commit `cc6b425`, before the KV cache: read 16 tokens, write 16, 5 timed runs of each engine.
