@@ -44,17 +44,18 @@ The test suite runs the same comparison on a tiny 2-layer model, so `cargo test 
 
 ## How fast is it?
 
-Much slower than PyTorch, before any optimisation. This is the starting point the faster versions are measured against, on an Apple M1:
+Still about 4 times slower than PyTorch at writing, but 18 times faster than where it started. On an Apple M1:
 
 | Tokens per second | Writing | Reading the prompt |
 |---|---|---|
-| rust-infer, 1 thread, no KV cache | 0.56 | 13.4 |
+| rust-infer 0.1, 1 thread, no KV cache | 0.56 | 13.4 |
+| **rust-infer 0.2**, 1 thread, KV cache | **9.88** | 13.8 |
 | PyTorch, 1 thread | 43.2 | 616 |
 | PyTorch, 4 threads | 41.2 | 583 |
 
-Each number is the median of 5 runs that read 16 tokens and write 16, from [this file](results/2026-12-28-m1-baseline-1.json). A second benchmark agreed within 2.1%. [results](results/README.md) has every raw timing, including the benchmarks that did not count and why.
+Each number is the median of 5 runs that read 16 tokens and write 16, from [this file](results/2026-12-28-m1-v0.2.0-1.json) for version 0.2 and [this one](results/2026-12-28-m1-baseline-1.json) for the rest. Each was repeated, and the medians agreed within 2.1%. PyTorch was timed again next to version 0.2 and came out up to 3% slower, so the table keeps its faster numbers. [results](results/README.md) has every raw timing, including the benchmarks that did not count and why.
 
-Version 0.2 added a KV cache: it remembers what it has read and only computes the new token. That is not in the table yet. It still uses one core and no SIMD.
+The jump in version 0.2 comes from the KV cache: it remembers what it has read and only computes the new token. Reading the prompt gains nothing from that, because every token there is new. It still uses one core and no SIMD, which is what version 1 is for.
 
 The version without a cache is kept, and the tests check that both give the same scores, bit for bit.
 
