@@ -20,6 +20,8 @@ jobs:
             target: x86_64-unknown-linux-gnu
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+          - os: macos-latest
+            target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -49,11 +51,11 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             cp "../target/${{ matrix.target }}/release/rust-infer.exe" "$name/"
             7z a "$name.zip" "$name" > /dev/null
-            sha256sum "$name.zip" > "$name.zip.sha256"
+            shasum -a 256 "$name.zip" > "$name.zip.sha256"
           else
             cp "../target/${{ matrix.target }}/release/rust-infer" "$name/"
             tar czf "$name.tar.gz" "$name"
-            sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+            shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
           fi
           "./$name/rust-infer" version
           ls -l

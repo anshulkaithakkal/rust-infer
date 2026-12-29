@@ -6,7 +6,9 @@ The tensor operations, attention, tokenizer, sampler and weight loader are all i
 
 ## Try it
 
-Get the binary for Windows or Linux from the [latest release](https://github.com/anshulkaithakkal/rust-infer/releases/latest), or build it with `cargo build --release`.
+Get the binary for Windows or Linux from the [latest release](https://github.com/anshulkaithakkal/rust-infer/releases/latest), or build it with `cargo build --release`, which puts it in `target/release`.
+
+On a Mac, build it yourself for now. Releases after v0.1.0 include an Apple Silicon binary. It is not signed by Apple, so if macOS blocks it, run `xattr -d com.apple.quarantine rust-infer` in its folder.
 
 Then download the weights (548 MB):
 
@@ -40,7 +42,7 @@ The limits were fixed before the first run. To see the comparison yourself, run 
 
 ```sh
 cd tools && uv sync && cd ..
-tools/.venv/Scripts/python tools/make_reference.py xray models/gpt2 xray.safetensors   # Linux: .venv/bin/python
+tools/.venv/Scripts/python tools/make_reference.py xray models/gpt2 xray.safetensors   # Linux and macOS: .venv/bin/python
 rust-infer xray --reference xray.safetensors
 ```
 
@@ -54,7 +56,7 @@ Slow, for now: 1 to 1.5 tokens per second on a Ryzen 5 5600G. This version uses 
 
 - **v0.1** GPT-2 small matching PyTorch (this version)
 - **v1** KV cache, multithreading and SIMD, benchmarked against PyTorch on the CPU
-- **v2** int8 weights and Presto support
+- **v2** int8 weights, and the encoder of [Presto](https://github.com/nasaharvest/presto), a small transformer from NASA Harvest that reads satellite time series
 
 ## License
 
